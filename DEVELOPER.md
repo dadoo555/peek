@@ -123,4 +123,4 @@ When the bundled exe starts outside a folder that already contains `peek-hook.ex
 ## Releases and contributing
 
 - `main` is protected. Every change goes through a pull request, and the **CI / test** check must pass before merging.
-- Every push to `main` (that is, every merged PR) builds `Peek.exe` and publishes a GitHub release tagged `v<major>.<minor>.<run number>`, with major and minor taken from `Cargo.toml`. To start a new minor or major series, bump the version in `Cargo.toml`.
+- Every push to `main` (that is, every merged PR) builds `Peek.exe` and publishes a GitHub release tagged `v<major>.<minor>.<run number>`, with major and minor taken from `Cargo.toml`. A push that only changes docs (`*.md`, `docs/`, `LICENSE`) or CI config (`.github/`) makes no release. To start a new minor or major series, bump the version in `Cargo.toml`.
