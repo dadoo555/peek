@@ -1,0 +1,62 @@
+name: CI
+
+# Pull requests into main: format, lint and test.
+# Pushes to main (merged PRs): the same, then build Peek.exe and publish a release.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test
+        run: cargo test
+
+  release:
+    name: release
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build Peek.exe
+        shell: pwsh
+        run: ./package.ps1
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $m = Select-String -Path Cargo.toml -Pattern '^version = "(\d+)\.(\d+)\.' | Select-Object -First 1
+          $tag = "v{0}.{1}.{2}" -f $m.Matches[0].Groups[1].Value, $m.Matches[0].Groups[2].Value, $env:GITHUB_RUN_NUMBER
+          $hash = (Get-FileHash dist/Peek.exe -Algorithm SHA256).Hash.ToLower()
+          $notes = "Download **Peek.exe** below and double-click it. See the [README](https://github.com/${{ github.repository }}#install).`n`nSHA-256 of Peek.exe: ``$hash``"
+          gh release create $tag dist/Peek.exe --target $env:GITHUB_SHA --title "Peek $tag" --notes "$notes" --generate-notes

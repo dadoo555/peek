@@ -1,0 +1,60 @@
+# Peek
+
+**Claude Code at a glance.** Peek is a tiny critter in your Windows taskbar that shows what your Claude Code chats are doing: working, done, or waiting for you. You can do other things and still see right away when Claude needs you.
+
+<img src="docs/panel.png" alt="The Peek panel listing five chats" width="360">
+
+## What you see
+
+Peek's button in the taskbar changes with your chats:
+
+<img src="docs/states.png" alt="The critter in its different states" width="560">
+
+From left to right:
+
+1. **Working**: the critter looks around and the bar is green.
+2. **Waiting for you**: it hops and waves.
+3. **Done**: a green dot means a chat finished recently.
+4. **Mixed**: several chats at once. A yellow dot means one is waiting for you, a green dot that one is done.
+5. **Idle**: grey and sleepy.
+
+When a chat **finishes** or **asks you something**, the whole icon flashes for a few seconds, green for done and yellow for a question, so you don't miss it:
+
+<img src="docs/done.png" alt="Done animation" width="440"><br>
+<img src="docs/question.png" alt="Question animation" width="440">
+
+<img src="docs/taskbar.png" alt="Peek's taskbar button" height="48"> &nbsp; <img src="docs/taskbar-done.png" alt="Peek's taskbar button while a chat finishes" height="48">
+
+## Using it
+
+- **Click the button** to see all chats.
+- **Click a chat** to open it in the Claude app.
+- **Hover over a chat and click ×** to remove it from the list. It comes back when that chat does something again.
+- **Quit:** right-click the button › Close window.
+
+## Install
+
+1. Download **[Peek.exe](https://github.com/dadoo555/peek/releases/latest/download/Peek.exe)** from the [latest release](https://github.com/dadoo555/peek/releases/latest).
+2. Double-click it and answer **Yes**. Peek installs itself to `%USERPROFILE%\.claude\peek`, connects to Claude Code and starts with Windows.
+3. Look for the critter in your taskbar. Chats that are already open show up with their next message.
+
+Windows may warn "Windows protected your PC", because the exe is not signed. Click **More info › Run anyway**.
+
+To update, run a newer `Peek.exe` the same way.
+
+To uninstall, run this command, then delete the folder:
+
+```powershell
+& "$env:USERPROFILE\.claude\peek\peek.exe" uninstall
+```
+
+## Good to know
+
+- Peek works with the **Code** tab of the Claude desktop app and with Claude Code in a terminal. The regular Chat tab can't be tracked.
+- To show the button on all your monitors, turn on Settings › Personalization › Taskbar › Taskbar behaviors › **Show my taskbar on all displays**.
+
+## More
+
+Building, testing and how it works: see the **[developer guide](DEVELOPER.md)**.
+
+License: [MIT](LICENSE)
