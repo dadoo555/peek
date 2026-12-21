@@ -1,0 +1,48 @@
+[package]
+name = "peek"
+version = "0.1.0"
+edition = "2021"
+description = "Claude Code at a glance: a tiny taskbar critter that shows what your chats are doing"
+license = "MIT"
+repository = "https://github.com/dadoo555/peek"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "peek"
+path = "src/main.rs"
+
+[[bin]]
+name = "peek-hook"
+path = "src/bin/hook.rs"
+
+[features]
+# Embeds the hook exe (path in env PEEK_HOOK_EXE) for the self-installing
+# single-file build; see package.ps1.
+bundle = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.61"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
