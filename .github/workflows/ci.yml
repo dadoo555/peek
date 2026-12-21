@@ -1,12 +1,20 @@
 name: CI
 
 # Pull requests into main: format, lint and test.
-# Pushes to main (merged PRs): the same, then build Peek.exe and publish a release.
+# Pushes to main (merged PRs): the same, then build Peek.exe and publish a release,
+# unless the push only touched docs or CI config.
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+    # No release when only docs or CI config changed. (PRs always run, because the
+    # "test" check is required for merging.)
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/**'
 
 permissions:
   contents: read

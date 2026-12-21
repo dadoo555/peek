@@ -6,7 +6,11 @@
 
 ## What you see
 
-Peek's button in the taskbar changes with your chats:
+This is how it looks in the taskbar, here with one chat working (green bar), one waiting (yellow dot) and one done (green dot):
+
+<img src="docs/taskbar-context.png" alt="Peek in the Windows taskbar" width="618">
+
+The critter changes with your chats:
 
 <img src="docs/states.png" alt="The critter in its different states" width="560">
 
@@ -23,7 +27,9 @@ When a chat **finishes** or **asks you something**, the whole icon flashes for a
 <img src="docs/done.png" alt="Done animation" width="440"><br>
 <img src="docs/question.png" alt="Question animation" width="440">
 
-<img src="docs/taskbar.png" alt="Peek's taskbar button" height="48"> &nbsp; <img src="docs/taskbar-done.png" alt="Peek's taskbar button while a chat finishes" height="48">
+And in the taskbar, right after a chat finished:
+
+<img src="docs/taskbar-context-done.png" alt="Peek in the taskbar flashing green after a chat finished" width="618">
 
 ## Using it
 
