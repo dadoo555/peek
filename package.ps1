@@ -1,6 +1,8 @@
 # Builds the single self-installing exe to share: dist\Peek.exe
 # (the hook exe is embedded; on first run it asks, installs to %USERPROFILE%\.claude\peek,
 # adds the hooks, registers autostart and starts).
+# With $env:PEEK_VERSION set (e.g. 0.1.6, as the release workflow does), the exe also
+# updates itself from GitHub releases. Without it, it never does.
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $manifest = Join-Path $root 'Cargo.toml'

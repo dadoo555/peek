@@ -16,7 +16,7 @@ use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const HOOK_EXE: &str = "peek-hook.exe";
-const APP_EXE: &str = "peek.exe";
+pub const APP_EXE: &str = "peek.exe";
 const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_VALUE: &str = "Peek";
 const NO_WINDOW: u32 = 0x0800_0000;
@@ -41,6 +41,52 @@ pub fn is_set_up() -> bool {
 
 pub fn can_install() -> bool {
     !HOOK_BYTES.is_empty()
+}
+
+/// True for the installed copy of the single-file build (not a dev build or a download).
+pub fn is_installed() -> bool {
+    can_install()
+        && std::env::current_exe().is_ok_and(|me| same_file(&me, &install_dir().join(APP_EXE)))
+}
+
+/// Runs when the installed copy starts: cleans up after an update and, if the hook exe
+/// isn't the one this version carries, replaces it and refreshes the hooks.
+pub fn finish_update() {
+    if !is_installed() {
+        return;
+    }
+    let dir = install_dir();
+    let hook = dir.join(HOOK_EXE);
+    for exe in [APP_EXE, HOOK_EXE] {
+        let _ = std::fs::remove_file(old_name(&dir.join(exe)));
+    }
+    if std::fs::read(&hook).is_ok_and(|b| b == HOOK_BYTES) {
+        return;
+    }
+    let staged = dir.join("peek-hook-update.exe");
+    if std::fs::write(&staged, HOOK_BYTES).is_ok() && swap_in(&staged, &hook).is_ok() {
+        let _ = Command::new(&hook)
+            .arg("install")
+            .creation_flags(NO_WINDOW)
+            .output();
+    }
+}
+
+fn old_name(exe: &Path) -> PathBuf {
+    exe.with_extension("old.exe")
+}
+
+/// Puts `new` in the place of `exe`, which may be running: Windows lets a running exe be
+/// renamed, but not overwritten. Returns where the old one went. Undone on failure.
+pub fn swap_in(new: &Path, exe: &Path) -> std::io::Result<PathBuf> {
+    let old = old_name(exe);
+    let _ = std::fs::remove_file(&old);
+    std::fs::rename(exe, &old)?;
+    if let Err(e) = std::fs::rename(new, exe) {
+        let _ = std::fs::rename(&old, exe);
+        return Err(e);
+    }
+    Ok(old)
 }
 
 fn message(text: &str, flags: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
@@ -201,4 +247,27 @@ fn retry(mut f: impl FnMut() -> std::io::Result<()>, path: &Path) -> Result<(), 
         }
     }
     unreachable!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn swap_in_replaces_and_undoes() {
+        let dir = std::env::temp_dir().join(format!("peek-swap-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (new, exe) = (dir.join("new.exe"), dir.join("app.exe"));
+        std::fs::write(&exe, "1").unwrap();
+        std::fs::write(&new, "2").unwrap();
+
+        let old = swap_in(&new, &exe).unwrap();
+        assert_eq!(std::fs::read(&exe).unwrap(), b"2");
+        assert_eq!(std::fs::read(&old).unwrap(), b"1");
+
+        // Nothing staged: the current exe stays.
+        assert!(swap_in(&new, &exe).is_err());
+        assert_eq!(std::fs::read(&exe).unwrap(), b"2");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
