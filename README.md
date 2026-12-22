@@ -6,9 +6,9 @@
 
 ## What you see
 
-This is how it looks in the taskbar, here with one chat working (green bar), one waiting (yellow dot) and one done (green dot):
+This is how it looks in the taskbar, here with one chat working (moving bar), one waiting (yellow dot) and one done (green dot):
 
-<img src="docs/taskbar-context.png" alt="Peek in the Windows taskbar" width="618">
+<img src="docs/taskbar-context.png" alt="Peek at the right end of the Windows taskbar icons" width="640">
 
 The critter changes with your chats:
 
@@ -16,7 +16,7 @@ The critter changes with your chats:
 
 From left to right:
 
-1. **Working**: the critter looks around and the bar is green.
+1. **Working**: the critter looks around and the bar moves. On Windows 11 the bar has your accent color.
 2. **Waiting for you**: it hops and waves.
 3. **Done**: a green dot means a chat finished recently.
 4. **Mixed**: several chats at once. A yellow dot means one is waiting for you, a green dot that one is done.
@@ -29,7 +29,7 @@ When a chat **finishes** or **asks you something**, the whole icon flashes for a
 
 And in the taskbar, right after a chat finished:
 
-<img src="docs/taskbar-context-done.png" alt="Peek in the taskbar flashing green after a chat finished" width="618">
+<img src="docs/taskbar-context-done.png" alt="Peek in the taskbar flashing green after a chat finished" width="640">
 
 ## Using it
 
@@ -46,7 +46,7 @@ And in the taskbar, right after a chat finished:
 
 Windows may warn "Windows protected your PC", because the exe is not signed. Click **More info › Run anyway**.
 
-To update, run a newer `Peek.exe` the same way.
+Peek keeps itself up to date: it checks GitHub for a new release after it starts and every 6 hours, and switches to it by itself while the panel is closed. Versions up to 0.1.5 can't do that yet, so run a newer `Peek.exe` once the same way.
 
 To uninstall, run this command, then delete the folder:
 

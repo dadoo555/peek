@@ -16,6 +16,7 @@
 
 mod critter;
 mod setup;
+mod update;
 
 use critter::{Effect, Look, Scene, EFFECT_FRAMES, EFFECT_FRAME_MS};
 use peek::{is_host_session_id, now_ms, session_file, state_dir, Session, State};
@@ -893,6 +894,9 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
         match msg {
             WM_TIMER => {
                 on_tick(hwnd);
+                if update::is_staged() && is_quiet(hwnd) && update::apply() {
+                    let _ = DestroyWindow(hwnd);
+                }
                 LRESULT(0)
             }
             WM_PAINT => {
@@ -1003,6 +1007,12 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
             _ => DefWindowProcW(hwnd, msg, wp, lp),
         }
     }
+}
+
+/// Nothing on screen that a restart would interrupt: panel closed, no animation.
+unsafe fn is_quiet(hwnd: HWND) -> bool {
+    IsIconic(hwnd).as_bool()
+        && with_app(|a| a.effect.is_none() && a.effect_queue.is_empty()).unwrap_or(false)
 }
 
 /// Index of the painted session row under the mouse position in `lp` (client coords).
@@ -1169,6 +1179,24 @@ fn write_preview(path: &str) -> std::io::Result<()> {
     std::fs::write(path, out)
 }
 
+/// Takes the "Peek is running" mutex, which is held until this process ends. Tries
+/// `tries` times, 100 ms apart.
+unsafe fn claim_single_instance(tries: u32) -> bool {
+    for i in 0..tries {
+        if i > 0 {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let mutex = CreateMutexW(None, true, w!("Local\\peek-taskbar"));
+        if GetLastError() != ERROR_ALREADY_EXISTS {
+            return true;
+        }
+        if let Ok(h) = mutex {
+            let _ = CloseHandle(h);
+        }
+    }
+    false
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--preview") {
@@ -1187,8 +1215,9 @@ fn main() {
 
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        let _mutex = CreateMutexW(None, true, w!("Local\\peek-taskbar"));
-        if GetLastError() == ERROR_ALREADY_EXISTS {
+        // After an update the old version may need a moment to quit.
+        let updated = args.get(1).map(String::as_str) == Some(update::UPDATED_ARG);
+        if !claim_single_instance(if updated { 100 } else { 1 }) {
             // Started again (e.g. from the Start menu): open the running one's panel.
             if let Ok(hwnd) = FindWindowW(w!("PeekTaskbar"), PCWSTR::null()) {
                 let _ = AllowSetForegroundWindow(ASFW_ANY);
@@ -1201,6 +1230,8 @@ fn main() {
             }
             return;
         }
+        setup::finish_update();
+        update::start();
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         TASKBAR_CREATED.store(
             RegisterWindowMessageW(w!("TaskbarButtonCreated")),

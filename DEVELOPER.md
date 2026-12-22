@@ -15,6 +15,7 @@ Everything you need to build, test, change and release Peek. For what Peek does,
 | `src/main.rs` | The taskbar app (`peek.exe`): window, icon, progress bar, panel |
 | `src/critter.rs` | Draws the pixel critter and the animations, at any icon size |
 | `src/setup.rs` | Self-install and `uninstall` of the single-file build |
+| `src/update.rs` | Silent self-update of installed release builds |
 | `build.rs` | Embeds the critter as `peek.exe`'s file icon (a `.res` written by hand, no resource compiler) |
 | `src/bin/hook.rs` | The Claude Code hook (`peek-hook.exe`) and its `install` / `uninstall` |
 | `src/lib.rs` | Shared state model: `Session`, `State`, state folder |
@@ -66,7 +67,7 @@ Everything you need to build, test, change and release Peek. For what Peek does,
   - Green: a chat finished less than 10 min ago.
   - Yellow: a chat is waiting and the critter isn't already the waiting one.
 - **Progress bar.**
-  - Green and animated while anything is working.
+  - Animated while anything is working (Windows 11 draws it in the accent color).
   - Yellow while something waits and nothing is working.
 
 ## Build and run from source
@@ -122,7 +123,18 @@ When the bundled exe starts outside a folder that already contains `peek-hook.ex
 
 `peek.exe uninstall` reverses that.
 
+### Self-update
+
+Only an installed release build updates itself: one that runs from `%USERPROFILE%\.claude\peek` and was built with `PEEK_VERSION` set, as the release workflow does. Dev builds never do.
+
+1. 20 s after the start and then every 6 h, a background thread reads the latest release from the GitHub API.
+2. If its tag is newer, it downloads `Peek.exe`, compares it with the SHA-256 GitHub reports for the file and saves it as `peek-update.exe`. This catches broken downloads. It doesn't protect against a tampered release, because the exe is not signed.
+3. Once the panel is closed and no animation plays, the running `peek.exe` is renamed to `peek.old.exe`, the new one takes its place and is started with `--updated`. If it can't be started, the old one is put back.
+4. The new version replaces `peek-hook.exe` with the one it carries and runs its `install` again, in case the hook events changed.
+
+Each release is tried only once (`update-tried.txt`), so a bad one can't cause a restart loop. The last error is in `update-error.txt`.
+
 ## Releases and contributing
 
 - `main` is protected. Every change goes through a pull request, and the **CI / test** check must pass before merging.
-- Every push to `main` (that is, every merged PR) builds `Peek.exe` and publishes a GitHub release tagged `v<major>.<minor>.<run number>`, with major and minor taken from `Cargo.toml`. A push that only changes docs (`*.md`, `docs/`, `LICENSE`) or CI config (`.github/`) makes no release. To start a new minor or major series, bump the version in `Cargo.toml`.
+- Every push to `main` (that is, every merged PR) builds `Peek.exe` and publishes a GitHub release tagged `v<major>.<minor>.<run number>`, with major and minor taken from `Cargo.toml`. A push that only changes docs (`*.md`, `docs/`, `LICENSE`) or CI config (`.github/`) makes no release. Installed copies update themselves to every release, so a merge reaches all users within hours. To start a new minor or major series, bump the version in `Cargo.toml`.
