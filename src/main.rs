@@ -142,6 +142,9 @@ struct App {
     hover: Option<usize>,
     /// The mouse is over the hovered row's × (remove) button.
     hover_close: bool,
+    /// Where the taskbar button was clicked to open the panel. The panel stays placed
+    /// by it while open, even when it resizes (e.g. after removing a row).
+    anchor: Option<POINT>,
 }
 
 thread_local! {
@@ -518,10 +521,14 @@ fn panel_height(rows: usize, dpi: u32) -> i32 {
     scale(HEADER + ROW * rows.clamp(1, MAX_ROWS) as i32 + FOOTER, dpi)
 }
 
-/// Screen rect for the panel next to the cursor's monitor taskbar; also stores that dpi.
+/// Screen rect for the panel next to the taskbar of the monitor where it was opened
+/// (the anchor, else the cursor); also stores that dpi.
 unsafe fn panel_rect() -> RECT {
-    let mut pt = POINT::default();
-    let _ = GetCursorPos(&mut pt);
+    let pt = with_app(|a| a.anchor).flatten().unwrap_or_else(|| {
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        pt
+    });
     let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
     let mut mi = MONITORINFO {
         cbSize: std::mem::size_of::<MONITORINFO>() as u32,
@@ -903,6 +910,9 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
                 if just_hidden {
                     return LRESULT(0);
                 }
+                let mut pt = POINT::default();
+                let _ = GetCursorPos(&mut pt);
+                with_app(|a| a.anchor = Some(pt));
                 prepare_restore(hwnd);
                 let r = DefWindowProcW(hwnd, msg, wp, lp);
                 let _ = PostMessageW(Some(hwnd), WM_APP_PLACE, WPARAM(0), LPARAM(0));
@@ -910,6 +920,10 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
             }
             WM_SIZE if wp.0 as u32 == SIZE_RESTORED => {
                 let _ = PostMessageW(Some(hwnd), WM_APP_PLACE, WPARAM(0), LPARAM(0));
+                LRESULT(0)
+            }
+            WM_SIZE if wp.0 as u32 == SIZE_MINIMIZED => {
+                with_app(|a| a.anchor = None);
                 LRESULT(0)
             }
             WM_APP_PLACE => {
@@ -1038,40 +1052,17 @@ unsafe fn remove_session(hwnd: HWND, session_id: &str) {
     if let Some(path) = session_file(session_id) {
         let _ = std::fs::remove_file(path);
     }
-    let n = with_app(|a| {
+    with_app(|a| {
         a.rows.retain(|r| r.s.session_id != session_id);
         a.last_eff.remove(session_id);
         a.hover = None;
         a.hover_close = false;
         a.last_scan = None;
-        a.rows.len()
-    })
-    .unwrap_or(0);
+    });
     on_tick(hwnd);
-    // Shrink the panel towards the taskbar side it sits on.
-    let mut wr = RECT::default();
-    if GetWindowRect(hwnd, &mut wr).is_ok() {
-        let dpi = with_app(|a| a.dpi).unwrap_or(96);
-        let h = panel_height(n, dpi);
-        let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        let mut mi = MONITORINFO {
-            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        let _ = GetMonitorInfoW(mon, &mut mi);
-        let keep_bottom = (wr.top + wr.bottom) / 2 > (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2;
-        let top = if keep_bottom { wr.bottom - h } else { wr.top };
-        let _ = SetWindowPos(
-            hwnd,
-            None,
-            wr.left,
-            top,
-            wr.right - wr.left,
-            h,
-            SWP_NOZORDER | SWP_NOACTIVATE,
-        );
-    }
-    let _ = InvalidateRect(Some(hwnd), None, false);
+    // Shrink the panel. It keeps its anchor, so it stays where it was opened instead
+    // of re-centering on the cursor (which sits on the × at the right edge).
+    place(hwnd);
 }
 
 /// Opens the session's chat in the Claude app through its own deep link, or just
@@ -1198,6 +1189,16 @@ fn main() {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let _mutex = CreateMutexW(None, true, w!("Local\\peek-taskbar"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
+            // Started again (e.g. from the Start menu): open the running one's panel.
+            if let Ok(hwnd) = FindWindowW(w!("PeekTaskbar"), PCWSTR::null()) {
+                let _ = AllowSetForegroundWindow(ASFW_ANY);
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_SYSCOMMAND,
+                    WPARAM(SC_RESTORE as usize),
+                    LPARAM(0),
+                );
+            }
             return;
         }
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -1264,6 +1265,7 @@ fn main() {
                 painted: Vec::new(),
                 hover: None,
                 hover_close: false,
+                anchor: None,
             })
         });
 

@@ -15,6 +15,7 @@ Everything you need to build, test, change and release Peek. For what Peek does,
 | `src/main.rs` | The taskbar app (`peek.exe`): window, icon, progress bar, panel |
 | `src/critter.rs` | Draws the pixel critter and the animations, at any icon size |
 | `src/setup.rs` | Self-install and `uninstall` of the single-file build |
+| `build.rs` | Embeds the critter as `peek.exe`'s file icon (a `.res` written by hand, no resource compiler) |
 | `src/bin/hook.rs` | The Claude Code hook (`peek-hook.exe`) and its `install` / `uninstall` |
 | `src/lib.rs` | Shared state model: `Session`, `State`, state folder |
 | `src/event.rs` | How a hook event changes a session's state (pure, tested) |
@@ -71,12 +72,12 @@ Everything you need to build, test, change and release Peek. For what Peek does,
 ## Build and run from source
 
 ```powershell
-.\install.ps1 -Hooks -Autostart   # first time: build, copy to .\bin, add hooks, autostart, start
-.\install.ps1                     # after a change: rebuild, restart
+.\install.ps1 -Hooks -Autostart -StartMenu   # first time: build, copy to .\bin, add hooks, autostart, Start menu, start
+.\install.ps1                                # after a change: rebuild, restart
 .\bin\peek-hook.exe uninstall     # remove only Peek's hooks
 ```
 
-Run `-Autostart` from a normal terminal, not from a terminal inside the Claude app. Because the app is packaged, a shortcut written from inside it can end up in a private copy of the Startup folder.
+Run `-Autostart` and `-StartMenu` from a normal terminal, not from a terminal inside the Claude app. Because the app is packaged, a shortcut written from inside it can end up in a private copy of the Startup or Start menu folder.
 
 ## Try it without Claude
 
@@ -116,6 +117,7 @@ When the bundled exe starts outside a folder that already contains `peek-hook.ex
 - copies itself and the hook to `%USERPROFILE%\.claude\peek`;
 - runs `peek-hook.exe install` (which backs up `settings.json`);
 - registers autostart under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (value `Peek`);
+- adds `Peek.lnk` to the Start menu (which also makes it show up in Windows search);
 - starts the installed copy.
 
 `peek.exe uninstall` reverses that.

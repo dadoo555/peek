@@ -9,8 +9,10 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
-use windows::core::{w, HSTRING, PCWSTR};
+use windows::core::{w, Interface, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::System::Com::*;
+use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const HOOK_EXE: &str = "peek-hook.exe";
@@ -55,7 +57,7 @@ pub fn first_run() {
          This will:\n\
          • copy the app to {}\n\
          • add status hooks to ~/.claude/settings.json (a backup is made)\n\
-         • start it with Windows",
+         • start it with Windows and add it to the Start menu",
         dir.display()
     );
     if message(&ask, MB_YESNO | MB_ICONQUESTION) != IDYES {
@@ -110,7 +112,31 @@ fn install(dir: &Path) -> Result<(), String> {
     if !ok {
         return Err("Could not register autostart.".into());
     }
+    if let Some(lnk) = start_menu_shortcut() {
+        create_shortcut(&lnk, &app)
+            .map_err(|e| format!("Start menu shortcut {}: {e}", lnk.display()))?;
+    }
     Ok(())
+}
+
+/// The Start menu entry, which is also what makes Peek show up in Windows search.
+fn start_menu_shortcut() -> Option<PathBuf> {
+    let appdata = std::env::var_os("APPDATA")?;
+    Some(PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs\Peek.lnk"))
+}
+
+fn create_shortcut(lnk: &Path, target: &Path) -> windows::core::Result<()> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        link.SetPath(&HSTRING::from(target.as_os_str()))?;
+        if let Some(dir) = target.parent() {
+            link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))?;
+        }
+        link.SetDescription(w!("Peek: Claude Code at a glance"))?;
+        link.cast::<IPersistFile>()?
+            .Save(&HSTRING::from(lnk.as_os_str()), true)
+    }
 }
 
 /// `peek.exe uninstall`: removes hooks and autostart, stops the app.
@@ -130,10 +156,13 @@ pub fn uninstall() {
         .args(["delete", RUN_KEY, "/v", RUN_VALUE, "/f"])
         .creation_flags(NO_WINDOW)
         .status();
+    if let Some(lnk) = start_menu_shortcut() {
+        let _ = std::fs::remove_file(lnk);
+    }
     close_running();
     message(
         &format!(
-            "{hooks}\n\nAutostart removed. You can now delete the folder:\n{}",
+            "{hooks}\n\nAutostart and Start menu entry removed. You can now delete the folder:\n{}",
             dir.display()
         ),
         MB_OK | MB_ICONINFORMATION,

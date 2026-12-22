@@ -2,9 +2,11 @@
 #   .\install.ps1              build, copy and start
 #   .\install.ps1 -Hooks       also add the hooks to ~/.claude/settings.json (with backup)
 #   .\install.ps1 -Autostart   also start it with Windows (shortcut in the Startup folder)
-# Run -Autostart from a normal terminal, not from inside the Claude app: the app is
-# packaged, so a shortcut written from there may land in a private copy of the folder.
-param([switch]$Hooks, [switch]$Autostart, [switch]$NoStart)
+#   .\install.ps1 -StartMenu   also add it to the Start menu (and so to Windows search)
+# Run -Autostart and -StartMenu from a normal terminal, not from inside the Claude app:
+# the app is packaged, so a shortcut written from there may land in a private copy of
+# the folder.
+param([switch]$Hooks, [switch]$Autostart, [switch]$StartMenu, [switch]$NoStart)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $bin = Join-Path $root 'bin'
@@ -39,6 +41,17 @@ if ($Autostart) {
     $sh.Description = 'Peek: Claude Code at a glance'
     $sh.Save()
     "Autostart shortcut: $lnk"
+}
+
+if ($StartMenu) {
+    # The Start menu entry is what makes Peek show up in Windows search.
+    $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Peek.lnk'
+    $sh = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+    $sh.TargetPath = Join-Path $bin 'peek.exe'
+    $sh.WorkingDirectory = $bin
+    $sh.Description = 'Peek: Claude Code at a glance'
+    $sh.Save()
+    "Start menu shortcut: $lnk"
 }
 
 # Started through explorer so it runs as an independent process.

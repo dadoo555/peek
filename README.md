@@ -41,7 +41,7 @@ And in the taskbar, right after a chat finished:
 ## Install
 
 1. Download **[Peek.exe](https://github.com/dadoo555/peek/releases/latest/download/Peek.exe)** from the [latest release](https://github.com/dadoo555/peek/releases/latest).
-2. Double-click it and answer **Yes**. Peek installs itself to `%USERPROFILE%\.claude\peek`, connects to Claude Code and starts with Windows.
+2. Double-click it and answer **Yes**. Peek installs itself to `%USERPROFILE%\.claude\peek`, connects to Claude Code, starts with Windows and adds itself to the Start menu, so you can also find it in Windows search.
 3. Look for the critter in your taskbar. Chats that are already open show up with their next message.
 
 Windows may warn "Windows protected your PC", because the exe is not signed. Click **More info › Run anyway**.
@@ -58,6 +58,8 @@ To uninstall, run this command, then delete the folder:
 
 - Peek works with the **Code** tab of the Claude desktop app and with Claude Code in a terminal. The regular Chat tab can't be tracked.
 - To show the button on all your monitors, turn on Settings › Personalization › Taskbar › Taskbar behaviors › **Show my taskbar on all displays**.
+- On taskbars that combine buttons (by default those of your other monitors), Windows shows only Peek's fixed app icon, without the animations. To get the live critter there too, set **Combine taskbar buttons and hide labels on other taskbars** to **When taskbar is full** or **Never** in the same place.
+- If Peek is already running, opening it again from the Start menu opens its panel.
 
 ## More
 
